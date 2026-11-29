@@ -180,11 +180,8 @@ textarea{width:100%;min-height:70px;margin-top:12px;background:var(--soft);borde
 .btn.danger{color:var(--danger)}
 .btn.wide{width:100%;margin-top:10px;padding:13px}
 .acts .btn{flex:1}
-.again{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:2px}
-.again button{display:flex;align-items:center;gap:12px;padding:8px 4px;border-radius:12px;font-size:15px;text-align:left;white-space:nowrap}
-.again button:hover{background:var(--soft)}
-.again i{flex:none;width:36px;height:36px;border-radius:50%;background:#FF7A1A;display:grid;place-items:center}
-.again svg{width:20px;height:20px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.acts.again{margin-top:4px}
+.acts.again .btn{font-size:14px;padding:10px 4px;white-space:nowrap}
 .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:.2s;flex:none;cursor:pointer;margin:0}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .sw:checked{background:var(--accent)} .sw:checked::after{left:21px}
@@ -861,11 +858,7 @@ function openTaskEditor(id){
     <textarea id="e_memo" placeholder="메모">${esc(t.memo || '')}</textarea>
     ${r ? `<div class="note">↻ 루틴 「${esc(r.title)}」에서 추가된 할일</div>` : ''}
     <div class="lbl">또 하기</div>
-    <div class="again">
-      <button data-act="againToday"><i><svg viewBox="0 0 24 24"><path d="M12 5v13M6 12l6 6 6-6"/></svg></i>오늘 또 하기</button>
-      <button data-act="againTomorrow"><i><svg viewBox="0 0 24 24"><path d="M5 12h13M12 6l6 6-6 6"/></svg></i>내일 또 하기</button>
-      <button data-act="againOther"><i><svg viewBox="0 0 24 24"><path d="M15 6H9a4 4 0 0 0 0 8h9M14 10l4 4-4 4"/></svg></i>다른 날 또 하기</button>
-    </div>
+    <div class="acts again"><button class="btn" data-act="againToday">오늘 또 하기</button><button class="btn" data-act="againTomorrow">내일 또 하기</button><button class="btn" data-act="againOther">다른 날 또 하기</button></div>
     <div class="acts"><button class="btn" data-act="tomorrow">내일 하기</button><button class="btn" data-act="otherday">다른 날로</button><button class="btn danger" data-act="del">삭제</button></div>`,
   async (b, e) => {
     if (!b){ alarmHint(); return; }
