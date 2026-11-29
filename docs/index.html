@@ -882,7 +882,8 @@ function openTaskEditor(id){
       }
       case 'againToday': case 'againTomorrow': case 'againOther': {
         const cur = collect();
-        const to = b.dataset.act === 'againToday' ? S.today : b.dataset.act === 'againTomorrow' ? addDays(S.today, 1)
+        // 기준은 이 할일이 적힌 날: '오늘' = 같은 날, '내일' = 그다음 날
+        const to = b.dataset.act === 'againToday' ? cur.date : b.dataset.act === 'againTomorrow' ? addDays(cur.date, 1)
           : await pickDate('어느 날 또 할까요?', addDays(cur.date, 1), '추가');
         if (!to) break;
         if (JSON.stringify(cur) !== JSON.stringify(t)) saveTask(cur);   // 고친 내용이 있으면 원래 할일도 저장
