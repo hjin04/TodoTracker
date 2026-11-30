@@ -413,7 +413,12 @@ function applyLoad(d){
 /* ───────── 할일 조작 ───────── */
 function saveTask(t){
   S.tasks[t.id] = t; render();
-  enqueue(t.id, () => api('saveTask', S.tasks[t.id] || t));
+  enqueue(t.id, () => api('saveTask', S.tasks[t.id] || t).then(r => {
+    // 구글캘린더 연동 카테고리: 등록 결과를 바로 알려줌
+    if (!r || typeof r !== 'object') return;
+    if (r.calError) toast('⚠ 구글캘린더 등록 실패: ' + r.calError);
+    else if (r.gcalAdded) toast('📅 구글캘린더에 추가했어요');
+  }));
 }
 function moveTasks(ids, date){
   ids = ids.filter(id => S.tasks[id] && S.tasks[id].date !== date);

@@ -172,9 +172,12 @@ function saveTask(task) {
     if (old && old.key) task.key = old.key;
     else if (task.routineId && !task.key) task.key = task.routineId + '|' + task.date;
     task.deleted = false;
+    var hadEvent = !!task.gcalId;
+    _calErr = '';
     syncCalendar_(task);
     writeObj_('tasks', task);
-    return true;
+    // 앱에 결과 알려줌: 구글캘린더에 새로 추가됐는지 / 실패 이유
+    return { ok: true, gcal: !!task.gcalId, gcalAdded: !hadEvent && !!task.gcalId, calError: _calErr };
   });
 }
 
@@ -425,6 +428,7 @@ function routineMatches_(r, s) {
  * - 카테고리가 '구글캘린더 연동'이면 → 기본 캘린더에 일정 (알림 포함)
  * - 아니면, 시간+알림이 있는 미완료 할일 → '할일 알림' 캘린더에 일정 (휴대폰 알림용)
  */
+var _calErr = '';
 function syncCalendar_(t, cat) {
   try {
     if (cat === undefined) cat = t.categoryId ? getObj_('categories', t.categoryId) : null;
@@ -441,6 +445,7 @@ function syncCalendar_(t, cat) {
     else if (t.alarmId) { dropEvent_(alarmCal_(), t.alarmId); t.alarmId = ''; }
   } catch (e) {
     console.error('캘린더 동기화 실패: ' + e);
+    _calErr = String((e && e.message) || e);
     try {
       props_().setProperty('CAL_ERR', Utilities.formatDate(new Date(), tz_(), 'M/d HH:mm') + ' · 「' + (t.title || '') + '」 · ' + String((e && e.message) || e));
     } catch (e2) { }
