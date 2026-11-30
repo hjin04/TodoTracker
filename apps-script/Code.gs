@@ -84,7 +84,8 @@ var API = {
   load: load, saveTask: saveTask, deleteTask: deleteTask, moveTasks: moveTasks,
   saveCategory: saveCategory, deleteCategory: deleteCategory, reorderCategories: reorderCategories,
   saveRoutine: saveRoutine, deleteRoutine: deleteRoutine, saveSettings: saveSettings,
-  widget: widget, complete: complete, upcoming: upcoming
+  widget: widget, complete: complete, upcoming: upcoming,
+  calendarStatus: calendarStatus, resyncCalendar: resyncCalendar
 };
 
 /** 앱 → POST { token, fn, args } */
@@ -440,7 +441,67 @@ function syncCalendar_(t, cat) {
     else if (t.alarmId) { dropEvent_(alarmCal_(), t.alarmId); t.alarmId = ''; }
   } catch (e) {
     console.error('캘린더 동기화 실패: ' + e);
+    try {
+      props_().setProperty('CAL_ERR', Utilities.formatDate(new Date(), tz_(), 'M/d HH:mm') + ' · 「' + (t.title || '') + '」 · ' + String((e && e.message) || e));
+    } catch (e2) { }
   }
+}
+
+/** 캘린더 일정이 실제로 살아 있는지 (사용자가 캘린더에서 지운 일정은 다시 만들기 위해) */
+function eventAlive_(cal, id, t, defMin) {
+  try {
+    var ev = cal.getEventById(id);
+    if (!ev) return false;
+    var tm = eventTimes_(t, defMin || 60);
+    var from = new Date(tm.start.getTime() - 3600000), to = new Date((tm.end || tm.start).getTime() + 3600000);
+    return cal.getEvents(from, to).some(function (e) { return e.getId() === id; });
+  } catch (e) { return false; }
+}
+
+/** ⚙ 설정 → 기타 → 캘린더 점검: 연동 상태와 문제를 알려줌 */
+function calendarStatus() {
+  var res = { alarmVia: getSettings_().alarmVia, gcalCats: [], lastError: props_().getProperty('CAL_ERR') || '',
+    canWrite: false, writeError: '', calName: '', upcoming: 0, missing: 0, missingTitles: [] };
+  var main = CalendarApp.getDefaultCalendar();
+  try { res.calName = main.getName(); } catch (e) { }
+  try {
+    var at = new Date(Date.now() + 400 * 86400000);
+    var ev = main.createEvent('TodoTracker 점검 (자동 삭제)', at, new Date(at.getTime() + 600000));
+    ev.deleteEvent();
+    res.canWrite = true;
+  } catch (e) { res.writeError = String((e && e.message) || e); }
+  var cats = catMap_();
+  for (var id in cats) if (cats[id].gcal && !cats[id].archived && !cats[id].deleted) res.gcalCats.push(cats[id].name);
+  var today = today_(), until = addDays_(today, 30);
+  listObjs_('tasks', function (r) { return r.date >= today && r.date <= until; }).forEach(function (t) {
+    var c = cats[t.categoryId];
+    if (!c || !c.gcal || c.archived) return;
+    res.upcoming++;
+    if (!t.gcalId || !eventAlive_(main, t.gcalId, t)) { res.missing++; if (res.missingTitles.length < 5) res.missingTitles.push(t.date.slice(5) + ' ' + t.title); }
+  });
+  return res;
+}
+
+/** ⚙ 설정 → 기타 → 캘린더 다시 맞추기: 어제~60일 뒤 할일의 캘린더 일정을 모두 다시 맞춤 */
+function resyncCalendar() {
+  return withLock_(function () {
+    props_().deleteProperty('CAL_ERR');
+    var today = today_(), from = addDays_(today, -1), until = addDays_(today, 60), cats = catMap_(), sh = sheet_('tasks');
+    var main = CalendarApp.getDefaultCalendar(), n = 0, made = 0;
+    readRows_('tasks').forEach(function (row) {
+      if (row.deleted || row.date < from || row.date > until) return;
+      var t = parse_(row);
+      if (!t || !cats[t.categoryId]) return;
+      var c = cats[t.categoryId];
+      if (c.gcal && !c.archived && t.gcalId && !eventAlive_(main, t.gcalId, t)) t.gcalId = '';  // 지워진 일정 → 새로 만들기
+      var before = t.gcalId;
+      syncCalendar_(t, c);
+      if (!before && t.gcalId) made++;
+      writeAt_(sh, row.row, t);
+      n++;
+    });
+    return { checked: n, created: made, error: props_().getProperty('CAL_ERR') || '' };
+  });
 }
 
 function putEvent_(cal, id, t, alarm, prefix, defMin) {
@@ -453,6 +514,11 @@ function putEvent_(cal, id, t, alarm, prefix, defMin) {
       if (ev) {
         ev.setTitle(title);
         if (tm.allDay) ev.setAllDayDate(tm.start); else ev.setTime(tm.start, tm.end);
+        // 캘린더에서 직접 지운 일정은 수정돼도 보이지 않음 → 실제로 보이는지 확인 후 없으면 새로 만듦
+        if (!tm.allDay) {
+          var seen = cal.getEvents(new Date(tm.start.getTime() - 60000), new Date(tm.end.getTime() + 60000)).some(function (e) { return e.getId() === id; });
+          if (!seen) ev = null;
+        }
       }
     } catch (e) { ev = null; }
   }
